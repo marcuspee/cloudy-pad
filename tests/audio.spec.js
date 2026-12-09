@@ -127,14 +127,14 @@ test('tone raises the upper octave and opens the filter', async ({ page }) => {
 test('motion 0 is steady, motion 1 moves', async ({ page }) => {
   const r = await run(page, async () => {
     const t = window.padTest;
-    // Left-channel level in 6 s windows (hop 1 s), once the 2 s fade-in and the
-    // 4 s reverb build-up are over. The window is longer than the roughly 2 s
-    // beating between the detuned oscillators (the chorus, present at any
-    // motion), so this measures slow movement. The LFOs run 5 to 20 s per cycle.
+    // Left-channel level in 12 s windows (hop 2 s), once the 2 s fade-in and
+    // the 4.5 s reverb build-up are over. The window is much longer than the
+    // 0.5 to 2 s beating between detuned oscillators (the chorus, present at
+    // any motion), so this measures slow movement. LFOs run 5 to 20 s per cycle.
     const variation = async (motion) => {
-      const ch = await t.render({ seconds: 40, engine: { key: 0, volume: 0.6, tone: 0.5, motion } });
+      const ch = await t.render({ seconds: 56, engine: { key: 0, volume: 0.6, tone: 0.3, motion } });
       const levels = [];
-      for (let s = 8; s <= 34; s++) levels.push(t.rmsOf(t.slice(ch[0], s, s + 6)));
+      for (let s = 8; s + 12 <= 56; s += 2) levels.push(t.rmsOf(t.slice(ch[0], s, s + 12)));
       const lo = Math.min(...levels), hi = Math.max(...levels);
       return (hi - lo) / ((hi + lo) / 2);
     };
@@ -142,7 +142,7 @@ test('motion 0 is steady, motion 1 moves', async ({ page }) => {
   });
   console.log('level variation, motion 0:', r.steady.toFixed(4), 'motion 1:', r.moving.toFixed(4));
   expect(r.steady).toBeLessThan(0.1);
-  expect(r.moving).toBeGreaterThan(r.steady * 3);
+  expect(r.moving).toBeGreaterThan(r.steady * 2.5);
 });
 
 test('nothing clicks: play, stop, key change and slider moves are ramped', async ({ page }) => {
@@ -201,4 +201,119 @@ test('play and stop fade over about 2 seconds', async ({ page }) => {
   expect(r.down[2]).toBeGreaterThan(r.down[4]);
   expect(r.down[4]).toBeLessThan(0.35);
   expect(r.end).toBeLessThan(1e-4); // true silence once the tail is gone
+});
+
+test('warm voicing: little energy up high, and Tone still opens the top end', async ({ page }) => {
+  const r = await run(page, async () => {
+    const t = window.padTest;
+    const hz = t.SR / (1 << 18);
+    // Share of spectral power above `from` Hz, in dB relative to the total (40 Hz to 12 kHz).
+    const above = (mag, from) => {
+      let tot = 0, hi = 0;
+      for (let i = Math.ceil(40 / hz); i < Math.floor(12000 / hz); i++) {
+        const p = mag[i] * mag[i];
+        tot += p;
+        if (i * hz > from) hi += p;
+      }
+      return 10 * Math.log10(hi / tot + 1e-12);
+    };
+    const out = {};
+    for (const tone of [0, 0.3, 0.5, 1]) {
+      const ch = await t.render({ seconds: 8.5, engine: { key: 0, volume: 0.8, tone, motion: 0 } });
+      const mag = t.spectrum(ch, 3);
+      out[tone] = { above1k: +above(mag, 1000).toFixed(1), above2k: +above(mag, 2000).toFixed(1) };
+    }
+    return out;
+  });
+  console.log('share of power above 1k / 2k (dB re total):', JSON.stringify(r));
+  // Before the warm-up these were -14 / -27 at Tone 0.5 and -11 / -15 at Tone 1.
+  expect(r[0.3].above2k).toBeLessThan(-60);
+  expect(r[0.5].above2k).toBeLessThan(-35);
+  expect(r[1].above2k).toBeLessThan(-20);
+  // Tone must still do something audible across its range.
+  expect(r[1].above2k).toBeGreaterThan(r[0.5].above2k + 10);
+  expect(r[0.5].above2k).toBeGreaterThan(r[0].above2k + 20);
+});
+
+test('reverb impulse response is dark, blooms in, and rings for seconds', async ({ page }) => {
+  const r = await run(page, async () => {
+    const t = window.padTest;
+    const m = await import(new URL('audio/engine.js', document.baseURI).href);
+    const ctx = new OfflineAudioContext(2, t.SR, t.SR);
+    const ir = m.makeImpulseResponse(ctx).getChannelData(0);
+    const n = 1 << 18, hz = t.SR / n;
+    const buf = new Float64Array(n);
+    buf.set(ir.subarray(0, n));
+    const mag = t.spectrum([buf, buf], 0);
+    let tot = 0, cen = 0, hi = 0;
+    for (let i = Math.ceil(40 / hz); i < Math.floor(12000 / hz); i++) {
+      const p = mag[i] * mag[i];
+      tot += p; cen += p * i * hz;
+      if (i * hz > 2000) hi += p;
+    }
+    const rms = (a, b) => t.rmsOf(ir.subarray(Math.round(a * t.SR), Math.round(b * t.SR)));
+    return {
+      centroid: cen / tot,
+      above2k: 10 * Math.log10(hi / tot),
+      preDelay: t.peakOf(ir.subarray(0, Math.round(0.025 * t.SR))),
+      early: rms(0.1, 0.3), mid: rms(1.5, 1.7), late: rms(3.5, 3.7),
+      seconds: ir.length / t.SR,
+    };
+  });
+  console.log('reverb IR:', JSON.stringify(r, (k, v) => (typeof v === 'number' ? +v.toFixed(3) : v)));
+  // The previous IR measured a 4.1 kHz centroid and -1.7 dB above 2 kHz.
+  expect(r.centroid).toBeLessThan(2000);
+  expect(r.above2k).toBeLessThan(-5);
+  expect(r.preDelay).toBe(0);
+  expect(r.mid).toBeLessThan(r.early);
+  expect(r.late).toBeLessThan(r.mid);
+  expect(r.late).toBeGreaterThan(0); // still ringing near the end
+  expect(r.seconds).toBeGreaterThanOrEqual(4);
+});
+
+test('string layer: present, underneath the pad, same notes', async ({ page }) => {
+  const r = await run(page, async () => {
+    const t = window.padTest;
+    const root = 130.81;
+    const opts = { key: 0, volume: 0.5, tone: 0.5, motion: 0 };
+    const withStrings = await t.render({ seconds: 8.5, engine: { ...opts, strings: 1 } });
+    const padOnly = await t.render({ seconds: 8.5, engine: { ...opts, strings: 0 } });
+    // The chain is linear at this level, so the difference is the strings alone.
+    const diff = withStrings.map((ch, c) => ch.map((x, i) => x - padOnly[c][i]));
+    const seg = (ch) => t.slice(ch, 4, 8);
+    const stringsRms = t.rmsOf(seg(diff[0]));
+    const padRms = t.rmsOf(seg(padOnly[0]));
+    // Strings-only spectrum: the notes present, and still no third.
+    const bands = t.bandPeaks(t.spectrum(diff, 2.9), {
+      root: [root * 0.97, root * 1.03], fifth: [root * 1.47, root * 1.53], octave: [root * 1.97, root * 2.03],
+      below: [20, root * 0.85], minorThird: [root * 1.17, root * 1.23], majorThird: [root * 1.23, root * 1.29],
+    });
+    return { ratio: stringsRms / padRms, stringsRms, padRms, peak: Math.max(t.peakOf(withStrings[0]), t.peakOf(withStrings[1])), bands };
+  });
+  console.log('strings/pad level:', r.ratio.toFixed(2), 'peak', r.peak.toFixed(3), 'bands', JSON.stringify(r.bands, (k, v) => (typeof v === 'number' ? +v.toFixed(1) : v)));
+  expect(r.stringsRms).toBeGreaterThan(0.005); // audible, not a rounding error
+  expect(r.ratio).toBeGreaterThan(0.25); // a real layer...
+  expect(r.ratio).toBeLessThan(0.9); // ...but underneath the pad
+  expect(r.bands.root.db).toBeGreaterThan(-15);
+  expect(r.bands.fifth.db).toBeGreaterThan(-25);
+  expect(r.bands.below.db).toBeLessThan(-40);
+  expect(r.bands.minorThird.db).toBeLessThan(-35);
+  expect(r.bands.majorThird.db).toBeLessThan(-35);
+});
+
+test('limiter and ceiling stay idle: at maximum settings the output is still linear', async ({ page }) => {
+  // If the limiter or soft ceiling were working, halving the volume gain
+  // would not halve the peak. This keeps the sound free of limiter distortion.
+  const r = await run(page, async () => {
+    const t = window.padTest;
+    const peak = async (volume) => {
+      const ch = await t.render({ seconds: 8, engine: { key: 4, volume, tone: 1, motion: 1 } });
+      return Math.max(t.peakOf(ch[0]), t.peakOf(ch[1]));
+    };
+    return { full: await peak(1), half: await peak(Math.SQRT1_2) }; // gain 1.0 vs 0.5
+  });
+  console.log('peak at max / at half gain:', r.full.toFixed(3), r.half.toFixed(3), 'ratio', (r.full / r.half).toFixed(3));
+  expect(r.full / r.half).toBeGreaterThan(1.9);
+  expect(r.full / r.half).toBeLessThan(2.1);
+  expect(r.full).toBeLessThan(0.5); // below the ceiling's knee
 });

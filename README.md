@@ -32,9 +32,18 @@ Your last key and slider positions are saved in the browser.
 
 ## The sound
 
-Each key plays its root in two octaves plus the fifth (no third), with three slightly detuned oscillators per note. Roots run from A2 (110 Hz) to G#3 (207.65 Hz), equal temperament, A4 = 440 Hz. Chain: oscillators, low-pass filter, reverb (impulse response generated in code), master gain, limiter, output. A final soft ceiling keeps the output below -3 dBFS.
+Each key plays its root, the fifth, and the root an octave up (no third), in two layers:
 
-The three oscillators per note beat against each other slowly. That is the chorus of the pad and is present at any Motion setting.
+- **Pad:** three slightly detuned oscillators per note, using soft-edged waves (harmonics fall off faster than a sawtooth) and a pure sine for body.
+- **Strings, underneath:** a four-voice bowed-string ensemble on the same notes, slowly drifting in pitch with Motion, each voice darkened and given a low-mid body resonance. It sits below the pad in level.
+
+Roots run from A2 (110 Hz) to G#3 (207.65 Hz), equal temperament, A4 = 440 Hz. Chain: oscillators, low-pass filter (two stages, 24 dB/oct, driven by Tone), reverb (dark impulse response generated in code), a gentle fixed warmth EQ, master gain, limiter, output. The limiter and a final soft ceiling are safety stages: at maximum settings they stay idle, so the output is linear and peaks stay below -3 dBFS.
+
+The oscillators in each note beat against each other slowly. That is the chorus of the pad and is present at any Motion setting.
+
+### Tuning by ear
+
+The numbers that shape the sound are in one block at the top of `site/audio/engine.js` ("Voicing"): `SOFT_SAW_SLOPE` (higher is softer), the `PAD_*` and `STRINGS` levels, `REVERB` (brightness, length, wet and dry) and `WARMTH`. After changing them, run the tests: they print the measured brightness, string level and peaks.
 
 ## Layout
 
@@ -67,7 +76,7 @@ docker compose down
 
 What they measure:
 
-- **Audio** (real engine rendered in an `OfflineAudioContext`): not silent at default settings and silent at volume 0; peak below -3 dBFS at maximum volume, tone and motion in all 12 keys and during key crossfades; root frequency within 1% for every key, nothing below the root, a clear fifth, no third; Tone raises the upper octave and brightness; Motion 0 is steady and Motion 1 moves; no sample-step clicks on play, stop, key change or any slider move; fade shapes and true silence after Stop.
+- **Audio** (real engine rendered in an `OfflineAudioContext`): not silent at default settings and silent at volume 0; peak below -3 dBFS at maximum volume, tone and motion in all 12 keys and during key crossfades; root frequency within 1% for every key, nothing below the root, a clear fifth, no third; Tone raises the upper octave and brightness, and the top end stays quiet (share of power above 2 kHz is measured at several Tone settings); the reverb impulse response is dark, blooms in and rings for seconds; the string layer is present, underneath the pad and plays only root, fifth and octave; the limiter stays idle at maximum settings; Motion 0 is steady and Motion 1 moves; no sample-step clicks on play, stop, key change or any slider move; fade shapes and true silence after Stop.
 - **Interface:** no `AudioContext` before the Play tap, 12 keys with one highlighted, saved settings, keyboard use, accessible names, contrast, no scrolling and 48 px minimum targets from 320x568 to desktop in portrait and landscape, no external requests.
 - **Offline and subfolder:** the same checks at `/` and at `/ambient-pads/`, including reloading offline and playing from the cache.
 

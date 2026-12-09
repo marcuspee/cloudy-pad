@@ -26,10 +26,15 @@ Dockerfile, Caddyfile and docker-compose.yml sit at the repo root.
 ## Sound
 - Voice per key: root in two octaves plus the fifth, no third. Two or three
   slightly detuned oscillators per note.
+- A bowed-string ensemble layer sits underneath the pad. It plays the same
+  notes (root, fifth, root an octave up; never a third) and shares the Tone
+  filter and the reverb. The pad uses soft-edged waves, not raw sawtooth.
 - Root notes sit between A2 (110 Hz) and G#3 (207.65 Hz), equal temperament,
   A4 = 440 Hz, so every key is in a similar register.
-- Chain: oscillators > low-pass filter > reverb (impulse response generated
-  in code) > master gain > limiter > output.
+- Chain: oscillators > low-pass filter (two stages, 24 dB/oct) > reverb
+  (dark impulse response generated in code) > warmth EQ > master gain >
+  limiter > output. The limiter is a safety stage: at maximum settings it
+  must stay idle, so the output is linear and free of limiter distortion.
 - Tone 0 to 1 maps to a filter cutoff of about 300 Hz to 6 kHz on a
   logarithmic curve, and raises the level of the upper octave.
 - Motion 0 to 1 sets the depth of slow LFOs (0.05 to 0.2 Hz) on cutoff,
