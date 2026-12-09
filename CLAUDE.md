@@ -62,6 +62,9 @@ Dockerfile, Caddyfile and docker-compose.yml sit at the repo root.
 - Layout: Volume, Tone and Motion sliders top left; Preset 1-3 and a Fade Out
   button top right; one octave of piano keys (C to B, white and black, each
   labelled) across the bottom.
+- Volume, Tone and Motion are horizontal faders (not generic sliders). Volume
+  shows its percentage; Tone is labelled Warm to Bright and Motion Less to
+  More, with no number.
 - No Play/Stop button. Tapping a key starts the pad in that key; tapping the
   lit key stops it; tapping another key crossfades. Fade Out stops the pad
   (2 s) without reaching for the key. A key is lit yellow only while playing.

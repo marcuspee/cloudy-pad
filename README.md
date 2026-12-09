@@ -28,6 +28,8 @@ Because every URL is relative, you can also put the contents of `site/` at a dom
 3. Tap another key to crossfade to it over 3 seconds. Tap the lit key, or **Fade Out** (top right), to stop; both fade over 2 seconds.
 4. **Presets 1-3** keep a key and Volume, Tone and Motion for each song. Tapping an empty preset stores the current sound in it; while a preset is lit, every change you make is saved into it. Tapping a saved preset crossfades the key and glides the sliders over 3 seconds (and starts the pad if it was stopped).
 
+Volume, Tone and Motion are horizontal faders with a ridged cap and tick marks. Volume shows its percentage; Tone is marked Warm to Bright and Motion Less to More, so it is clear which way to push.
+
 The layout is landscape first (sliders top left, presets and Fade Out top right, one octave of piano keys across the bottom) and still fits one screen in portrait down to 360 px wide.
 4. **Volume** uses a squared curve. **Tone** sets the filter (about 300 Hz to 2.8 kHz, logarithmic) and the level of the upper octave. The top of the knob is deliberately modest: it is the point beyond which the pad was too bright. **Motion** sets how much slow movement (0.05 to 0.2 Hz) is applied to filter, detune and pan; at 0 there is no LFO movement.
 

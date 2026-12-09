@@ -251,7 +251,7 @@ test('high contrast: text colours meet WCAG AA against their background', async 
     const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
     const solidBg = (el) => { for (let n = el; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (!c.endsWith(', 0)') && c !== 'transparent') return parse(c); } return [0, 0, 0]; };
     for (const sel of ['[data-key="0"]', '[data-key="3"]', '[data-preset="0"]']) document.querySelector(sel).click();
-    const pairs = [...document.querySelectorAll('.piano button, .panel button, .slider .name, .slider output, .preset small')];
+    const pairs = [...document.querySelectorAll('.piano button, .panel button, .slider .name, .slider output, .slider .end, .preset small')];
     return pairs.map((el) => ({ el: el.className || el.tagName, ratio: ratio(parse(getComputedStyle(el).color), solidBg(el)) }));
   });
   for (const r of ratios) expect(r.ratio, r.el).toBeGreaterThanOrEqual(4.5);

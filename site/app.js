@@ -60,7 +60,7 @@ const statusEl = document.getElementById('status');
 const sliders = ['volume', 'tone', 'motion'].map((name) => ({
   name,
   input: document.getElementById(name),
-  output: document.querySelector(`output[for="${name}"]`),
+  output: document.querySelector(`output[for="${name}"]`), // only Volume shows a number
 }));
 
 function renderStatus() {
@@ -86,9 +86,9 @@ function renderPresets() {
 function renderSlider({ name, input, output }) {
   const pct = Math.round(settings[name] * 100);
   input.value = settings[name];
-  input.style.setProperty('--fill', `${settings[name] * 100}%`);
+  input.style.setProperty('--f', String(settings[name]));
   input.setAttribute('aria-valuetext', `${pct}%`);
-  output.textContent = `${pct}%`;
+  if (output) output.textContent = `${pct}%`;
 }
 
 function renderAll() {
