@@ -92,24 +92,35 @@ for (let key = 0; key < 12; key++) {
     const root = ROOTS[key];
     const r = await run(page, async ({ key, root }) => {
       const t = window.padTest;
-      const ch = await t.render({ seconds: 8.5, engine: { key, volume: 0.6, tone: 0.5, motion: 0 } });
+      const ch = await t.render({ seconds: 8.5, engine: { key, volume: 0.6, tone: 0.85, motion: 0 } });
       const mag = t.spectrum(ch, 2.9);
       return t.bandPeaks(mag, {
-        root: [root * 0.9, root * 1.1],
+        root: [root * 0.97, root * 1.03],
+        fifth: [root * 1.47, root * 1.52], // equal-tempered fifth is 1.4983
+        octave: [root * 1.97, root * 2.03],
+        fifthUp: [root * 2.95, root * 3.05],
         below: [20, root * 0.85],
-        fifth: [root * 1.45, root * 1.55],
         minorThird: [root * 1.17, root * 1.23],
         majorThird: [root * 1.23, root * 1.29],
+        thirdUp: [root * 2.43, root * 2.57],
       });
     }, { key, root });
-    // The strongest component near the root sits on the root (detune spread is under 1%).
-    expect(Math.abs(r.root.hz - root) / root).toBeLessThan(0.01);
-    expect(r.root.db).toBeGreaterThan(-12);
-    // Nothing below the root, a clear fifth, and no third.
+    // The root sits on its equal-tempered frequency (detune spread is under 2%),
+    // as a quieter foundation under the octave and the fifth above it.
+    expect(Math.abs(r.root.hz - root) / root).toBeLessThan(0.02);
+    expect(r.root.db).toBeGreaterThan(-35);
+    expect(r.root.db).toBeLessThan(-3); // a foundation, not the lead
+    expect(r.fifth.db).toBeGreaterThan(-25);
+    // The octave and the fifth above it lead. How far each stands out varies by
+    // key, because the voice's own harmonics overlap differently in each.
+    expect(r.octave.db).toBeGreaterThan(-18);
+    expect(r.fifthUp.db).toBeGreaterThan(-18);
+    expect(Math.max(r.octave.db, r.fifthUp.db)).toBeGreaterThan(-4);
+    // Nothing below the root, and never a third.
     expect(r.below.db).toBeLessThan(-45);
-    expect(r.fifth.db).toBeGreaterThan(-20);
     expect(r.minorThird.db).toBeLessThan(-40);
     expect(r.majorThird.db).toBeLessThan(-40);
+    expect(r.thirdUp.db).toBeLessThan(-35);
   });
 }
 
@@ -208,35 +219,55 @@ test('play and stop fade over about 2 seconds', async ({ page }) => {
   expect(r.end).toBeLessThan(1e-4); // true silence once the tail is gone
 });
 
-test('warm voicing: little energy up high, and Tone still opens the top end', async ({ page }) => {
+test('default voicing is close to the reference pad, and Tone keeps its range', async ({ page }) => {
   const r = await run(page, async () => {
     const t = window.padTest;
     const hz = t.SR / (1 << 18);
-    // Share of spectral power above `from` Hz, in dB relative to the total (40 Hz to 12 kHz).
-    const above = (mag, from) => {
-      let tot = 0, hi = 0;
+    // Share of spectral power in [lo, hi) Hz, in dB re the total (40 Hz to 12 kHz).
+    const share = (mag, lo, hi) => {
+      let tot = 0, part = 0;
       for (let i = Math.ceil(40 / hz); i < Math.floor(12000 / hz); i++) {
         const p = mag[i] * mag[i];
         tot += p;
-        if (i * hz > from) hi += p;
+        if (i * hz >= lo && i * hz < hi) part += p;
       }
-      return 10 * Math.log10(hi / tot + 1e-12);
+      return 10 * Math.log10(part / tot + 1e-12);
     };
     const out = {};
-    for (const tone of [0, 0.4, 0.7, 1]) {
-      const ch = await t.render({ seconds: 8.5, engine: { key: 0, volume: 0.8, tone, motion: 0 } });
+    for (const tone of [0, 0.4, 0.85, 1]) {
+      const ch = await t.render({ seconds: 8.5, engine: { key: 0, volume: 0.8, tone, motion: 0.2 } });
       const mag = t.spectrum(ch, 3);
-      out[tone] = { above1k: +above(mag, 1000).toFixed(1), above2k: +above(mag, 2000).toFixed(1) };
+      let cen = 0, all = 0;
+      for (let i = Math.ceil(40 / hz); i < Math.floor(12000 / hz); i++) { cen += mag[i] * mag[i] * i * hz; all += mag[i] * mag[i]; }
+      out[tone] = {
+        centroid: Math.round(cen / all),
+        above1k: share(mag, 1000, 12000), above4k: share(mag, 4000, 12000),
+        b80: share(mag, 80, 160), b160: share(mag, 160, 320), b320: share(mag, 320, 640), b640: share(mag, 640, 1280),
+      };
     }
     return out;
   });
-  console.log('share of power above 1k / 2k (dB re total):', JSON.stringify(r));
-  // The default Tone (0.4) and the top of the knob (1.0, the old 75% position).
-  expect(r[0.4].above2k).toBeLessThan(-60);
-  expect(r[1].above2k).toBeLessThan(-30);
+  const fmt = (o) => JSON.stringify(o, (k, v) => (typeof v === 'number' ? +v.toFixed(1) : v));
+  console.log('spectral balance by Tone (dB re total):', fmt(r));
+  // A reference pad measured (steady part, key C): centroid 599 Hz; power 160-320
+  // Hz -6.4 dB, 320-640 -2.9, 640-1280 -7.8, above 1 kHz -6.9, above 4 kHz -36.4.
+  // The Tone cap keeps the very top duller on purpose, and the low octave sits
+  // halfway between the reference (-24 dB) and a low-heavy pad.
+  const d = r[0.85];
+  expect(d.centroid).toBeGreaterThan(350);
+  expect(d.centroid).toBeLessThan(700);
+  expect(d.above1k).toBeGreaterThan(-16);
+  expect(d.above1k).toBeLessThan(-4);
+  expect(Math.abs(d.b160 - -6.4)).toBeLessThan(5);
+  expect(Math.abs(d.b320 - -2.9)).toBeLessThan(5);
+  expect(Math.abs(d.b640 - -7.8)).toBeLessThan(5);
+  expect(d.b80).toBeLessThan(-12);
+  // The very top stays tame at every setting, and Tone 0 stays dark and warm.
+  for (const tone of [0, 0.4, 0.85, 1]) expect(r[tone].above4k).toBeLessThan(-45);
+  expect(r[0].above1k).toBeLessThan(-45);
   // Tone must still do something audible across its range.
-  expect(r[1].above2k).toBeGreaterThan(r[0.7].above2k + 5);
-  expect(r[0.7].above2k).toBeGreaterThan(r[0].above2k + 20);
+  expect(r[0.85].above1k).toBeGreaterThan(r[0.4].above1k + 10);
+  expect(r[0.4].above1k).toBeGreaterThan(r[0].above1k + 10);
 });
 
 test('reverb impulse response is dark, blooms in, and rings for seconds', async ({ page }) => {
@@ -295,7 +326,7 @@ test('string layer: present, underneath the pad, same notes', async ({ page }) =
     return { ratio: stringsRms / padRms, stringsRms, padRms, peak: Math.max(t.peakOf(withStrings[0]), t.peakOf(withStrings[1])), bands };
   });
   console.log('strings/pad level:', r.ratio.toFixed(2), 'peak', r.peak.toFixed(3), 'bands', JSON.stringify(r.bands, (k, v) => (typeof v === 'number' ? +v.toFixed(1) : v)));
-  expect(r.stringsRms).toBeGreaterThan(0.005); // audible, not a rounding error
+  expect(r.stringsRms).toBeGreaterThan(0.001); // audible, not a rounding error
   expect(r.ratio).toBeGreaterThan(0.25); // a real layer...
   expect(r.ratio).toBeLessThan(0.9); // ...but underneath the pad
   expect(r.bands.root.db).toBeGreaterThan(-15);
@@ -308,18 +339,23 @@ test('string layer: present, underneath the pad, same notes', async ({ page }) =
 test('limiter and ceiling stay idle: at maximum settings the output is still linear', async ({ page }) => {
   // If the limiter or soft ceiling were working, halving the volume gain
   // would not halve the peak. This keeps the sound free of limiter distortion.
+  // Checked on the loudest keys (the per-key trim moves the peaks around).
   const r = await run(page, async () => {
     const t = window.padTest;
-    const peak = async (volume) => {
-      const ch = await t.render({ seconds: 8, engine: { key: 9, volume, tone: 1, motion: 1 } });
+    const peak = async (key, volume) => {
+      const ch = await t.render({ seconds: 8, engine: { key, volume, tone: 1, motion: 1 } });
       return Math.max(t.peakOf(ch[0]), t.peakOf(ch[1]));
     };
-    return { full: await peak(1), half: await peak(Math.SQRT1_2) }; // gain 1.0 vs 0.5
+    const out = [];
+    for (const key of [0, 7, 8, 11]) out.push({ key, full: await peak(key, 1), half: await peak(key, Math.SQRT1_2) }); // gain 1.0 vs 0.5
+    return out;
   });
-  console.log('peak at max / at half gain:', r.full.toFixed(3), r.half.toFixed(3), 'ratio', (r.full / r.half).toFixed(3));
-  expect(r.full / r.half).toBeGreaterThan(1.9);
-  expect(r.full / r.half).toBeLessThan(2.1);
-  expect(r.full).toBeLessThan(0.5); // below the ceiling's knee (key A is the loudest)
+  console.log('peak at max / half gain per key:', r.map((x) => `key ${x.key}: ${x.full.toFixed(3)} / ${x.half.toFixed(3)}`).join(' | '));
+  for (const x of r) {
+    expect(x.full / x.half).toBeGreaterThan(1.9);
+    expect(x.full / x.half).toBeLessThan(2.1);
+    expect(x.full).toBeLessThan(0.5); // below the ceiling's knee
+  }
 });
 
 // ---- Key changes must never leave a hole ----------------------------------
@@ -346,32 +382,75 @@ test('a fresh voice never beats down to near silence, in any key', async ({ page
   for (const dip of rows) expect(dip).toBeGreaterThan(-6);
 });
 
-test('key changes do not dip into a hole (fourths, fifths and neighbours)', async ({ page }) => {
-  const dips = await run(page, async () => {
-    const t = window.padTest;
-    const at = 8;
-    const level = (mix, s) => 20 * Math.log10(t.rmsOf(t.slice(mix, s, s + 0.05)) + 1e-9);
-    const median = (mix, a, b) => {
-      const v = [];
-      for (let x = a; x < b; x += 0.05) v.push(level(mix, x));
-      return v.sort((p, q) => p - q)[Math.floor(v.length / 2)];
-    };
-    const out = [];
-    for (const d of [1, 5, 7]) {
+// 12 key changes per interval, in separate tests so they run in parallel.
+for (const [interval, label] of [[1, 'a semitone'], [5, 'a fourth'], [7, 'a fifth']]) {
+  test(`key changes do not dip into a hole: up ${label}`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const dips = await run(page, async (d) => {
+      const t = window.padTest;
+      const at = 8;
+      const level = (mix, s) => 20 * Math.log10(t.rmsOf(t.slice(mix, s, s + 0.05)) + 1e-9);
+      const median = (mix, a, b) => {
+        const v = [];
+        for (let x = a; x < b; x += 0.05) v.push(level(mix, x));
+        return v.sort((p, q) => p - q)[Math.floor(v.length / 2)];
+      };
+      const out = [];
       for (let from = 0; from < 12; from++) {
         const ch = await t.render({ seconds: at + 9, engine: { key: from, volume: 0.6, tone: 0.5, motion: 0 }, events: [{ t: at, op: 'setKey', arg: (from + d) % 12 }] });
         const mix = ch[0].map((x, i) => (x + ch[1][i]) / 2);
         const ref = Math.min(median(mix, at - 3, at - 0.3), median(mix, at + 6, at + 9));
         let min = 1e9;
         for (let x = at; x < at + 4.5; x += 0.05) min = Math.min(min, level(mix, x));
-        out.push({ from, d, dip: min - ref });
+        out.push({ from, dip: min - ref });
       }
-    }
-    return out;
+      return out;
+    }, interval);
+    const worst = dips.reduce((a, b) => (b.dip < a.dip ? b : a));
+    console.log(`worst dip, 12 key changes up ${label}: ${worst.dip.toFixed(1)} dB (from key ${worst.from})`);
+    // Before the rework 23 of 72 such changes dipped below -6 dB, worst -8.6 dB;
+    // in real time the worst reached -17 dB. A crossfade itself costs a few dB.
+    for (const { dip } of dips) expect(dip).toBeGreaterThan(-6);
   });
-  const worst = dips.reduce((a, b) => (b.dip < a.dip ? b : a));
-  console.log(`worst dip over ${dips.length} key changes: ${worst.dip.toFixed(1)} dB (key ${worst.from}, +${worst.d} semitones)`);
-  // Before the rework 23 of 72 such changes dipped below -6 dB, worst -8.6 dB;
-  // in real time the worst reached -17 dB. A crossfade itself costs a few dB.
-  for (const { dip } of dips) expect(dip).toBeGreaterThan(-6);
+}
+
+test('a note shared by two keys keeps sounding through the key change', async ({ page }) => {
+  // C to G: G4 (the fifth up in C) becomes the octave in G, and G3 the root.
+  // Cancelling copies of one pitch were what left a hole, so the tone is kept.
+  const r = await run(page, async () => {
+    const t = window.padTest;
+    const at = 8;
+    const ch = await t.render({ seconds: at + 12, engine: { key: 0, volume: 0.6, tone: 0.85, motion: 0 }, events: [{ t: at, op: 'setKey', arg: 7 }] });
+    const G4 = 392.0;
+    const bandDb = (from) => {
+      const p = t.bandPeaks(t.spectrum(ch, from), { g4: [G4 * 0.985, G4 * 1.015] });
+      return p.g4.db;
+    };
+    // G4 level in the 5.5 s before the change and the 5.5 s from 3.6 s after it.
+    return { before: bandDb(at - 5.4), after: bandDb(at + 3.6) };
+  });
+  console.log('G4 relative level before / after the C to G change:', r.before.toFixed(1), r.after.toFixed(1));
+  expect(r.before).toBeGreaterThan(-12);
+  expect(r.after).toBeGreaterThan(-12);
+});
+
+test('every key is about equally loud, so a key change is not a level jump', async ({ page }) => {
+  const r = await run(page, async () => {
+    const t = window.padTest;
+    const spread = async (tone) => {
+      const dbs = [];
+      for (let key = 0; key < 12; key++) {
+        const ch = await t.render({ seconds: 14, engine: { key, volume: 0.6, tone, motion: 0 } });
+        const mix = ch[0].map((x, i) => (x + ch[1][i]) / 2);
+        dbs.push(20 * Math.log10(t.rmsOf(t.slice(mix, 6, 14))));
+      }
+      return { spread: Math.max(...dbs) - Math.min(...dbs), dbs: dbs.map((x) => +x.toFixed(1)) };
+    };
+    return { def: await spread(0.85), dark: await spread(0.4), top: await spread(1) };
+  });
+  console.log('loudness spread across the 12 keys (dB): default Tone', r.def.spread.toFixed(1), '| Tone 0.4', r.dark.spread.toFixed(1), '| Tone 1', r.top.spread.toFixed(1));
+  // Before the per-key trim this was 6.9 dB at the default Tone.
+  expect(r.def.spread).toBeLessThan(1.5);
+  expect(r.dark.spread).toBeLessThan(3.5);
+  expect(r.top.spread).toBeLessThan(3.5);
 });

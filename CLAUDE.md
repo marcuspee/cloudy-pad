@@ -24,11 +24,18 @@ tests/                Playwright tests
 Dockerfile, Caddyfile and docker-compose.yml sit at the repo root.
 
 ## Sound
-- Voice per key: root in two octaves plus the fifth, no third. Two or three
-  slightly detuned oscillators per note.
+- Voice per key: the root and fifth (a quieter foundation) with the root an
+  octave up and the fifth above that leading. Never a third. Three
+  oscillators per note: one dominant centre and two weaker, detuned sides
+  (about 25 cents) panned hard left and right.
+- A note that two keys share is the same tone and keeps sounding through a
+  key change; it is never crossfaded against a copy of itself (two copies of
+  one pitch cancel).
+- All 12 keys are about equally loud (a per-key trim, glided over the
+  crossfade), so changing key is not a level jump.
 - A bowed-string ensemble layer sits underneath the pad. It plays the same
-  notes (root, fifth, root an octave up; never a third) and shares the Tone
-  filter and the reverb. The pad uses soft-edged waves, not raw sawtooth.
+  notes, never a third, and shares the Tone filter and the reverb. The pad
+  uses soft-edged waves, not raw sawtooth.
 - Root notes sit between A2 (110 Hz) and G#3 (207.65 Hz), equal temperament,
   A4 = 440 Hz, so every key is in a similar register.
 - Chain: oscillators > low-pass filter (two stages, 24 dB/oct) > reverb
@@ -42,7 +49,7 @@ Dockerfile, Caddyfile and docker-compose.yml sit at the repo root.
 - No dropouts: detuned oscillators of similar strength at nearly the same
   pitch beat down to near silence. Keep one dominant oscillator per note and
   the detuned ones weak and panned. A key change must never dip more than
-  6 dB under the steady level (measured over 50 ms windows).
+  6 dB under the steady level (measured over 50 ms windows, on the mono sum).
 - Motion 0 to 1 sets the depth of slow LFOs (0.05 to 0.2 Hz) on cutoff,
   detune and pan. At 0 the pad is steady.
 - Volume uses a squared curve. Peak output stays below -3 dBFS.

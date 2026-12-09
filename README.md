@@ -32,18 +32,31 @@ Your last key and slider positions are saved in the browser.
 
 ## The sound
 
-Each key plays its root, the fifth, and the root an octave up (no third), in two layers:
+Each key plays its root and fifth as a quieter foundation, with the root an octave up and the fifth above that leading (never a third), in two layers:
 
-- **Pad:** three oscillators per note: a dominant pure sine for body, plus two weaker, slightly detuned soft-edged waves (harmonics fall off faster than a sawtooth) panned left and right.
-- **Strings, underneath:** a three-voice bowed-string ensemble on the same notes (a dominant centre voice and two weaker detuned voices panned left and right), slowly drifting in pitch with Motion, each darkened and given a low-mid body resonance. It sits below the pad in level.
+- **Pad:** three oscillators per note: a dominant centre voice, plus two weaker voices detuned about 26 cents either way and panned hard left and right. Soft-edged waves (harmonics fall off faster than a sawtooth).
+- **Strings, underneath:** a three-voice bowed-string ensemble on the same notes, built the same way, slowly drifting in pitch with Motion, each darkened and given a low-mid body resonance. It sits below the pad in level.
+
+The keys are loudness-matched (a per-key trim measured from the engine, glided over the crossfade): without it they differed by almost 7 dB, and changing key sounded like a dip or a jump. A note that two keys share (a fourth or fifth apart) keeps sounding through a key change and is never crossfaded against a copy of itself. Notes use equal temperament, so shared notes are the exact same pitch.
 
 Roots run from A2 (110 Hz) to G#3 (207.65 Hz), equal temperament, A4 = 440 Hz. Chain: oscillators, low-pass filter (two stages, 24 dB/oct, driven by Tone), reverb (dark impulse response generated in code), a gentle fixed warmth EQ, master gain, limiter, output. The limiter and a final soft ceiling are safety stages: at maximum settings they stay idle, so the output is linear and peaks stay below -3 dBFS.
 
-The detuned oscillators in each note beat against each other slowly. That chorus is present at any Motion setting. It is kept shallow on purpose: detuned oscillators of equal strength beat down to near silence every second or two, which showed up as a brief dropout a few seconds after some key changes. With one dominant oscillator per note the worst dip measured on 36 key changes is about -5 dB (it was -8.6 dB, and up to -17 dB in a real-time run).
+The detuned oscillators beat against the centre voice. That chorus is present at any Motion setting. The side voices are kept to about a fifth of the centre's strength on purpose: detuned oscillators of equal strength beat down to near silence every second or two, which showed up as a brief dropout after some key changes. With one dominant oscillator per note, and shared notes kept sounding, the worst dip measured on 36 key changes is about -2 dB (it was -8.6 dB offline and -17 dB in a real-time run). A second, real-time-only cause was fades scheduled at the current clock time: the browser could apply them late and leave the new notes silent until the end of the 3 s crossfade. Fades now start 0.1 s ahead (`SCHEDULE_LEAD` in `engine.js`). Measured in Chrome with an AudioWorklet meter over 14 random key changes, the worst dip went from -9 to -14 dB (on two of three runs) to about -5 dB or better in every run (offline tests cannot show this one).
+
+### Matching a reference pad
+
+`tools/compare-audio.mjs` measures a clip and prints its brightness, octave-band balance, note levels, stereo width, level dips and slow drift, so two pads can be compared row by row. Decode the clip, render the engine to the same format, and compare:
+
+```bash
+ffmpeg -i clip.m4a -ac 2 -ar 48000 -f f32le clip.f32
+node tools/compare-audio.mjs ref=clip.f32:3:8 ours=ours.f32:4:12
+```
+
+Set `ROOT_HZ` if the clip is not in C. The current voicing was tuned against one reference pad this way. It cannot tell you whether something sounds good, only how close its measurements are. The audio of the reference is not stored in the repo.
 
 ### Tuning by ear
 
-The numbers that shape the sound are in one block at the top of `site/audio/engine.js` ("Voicing"): `SOFT_SAW_SLOPE` (higher is softer), the `PAD_*` and `STRINGS` levels, `REVERB` (brightness, length, wet and dry) and `WARMTH`. After changing them, run the tests: they print the measured brightness, string level and peaks.
+The numbers that shape the sound are in one block at the top of `site/audio/engine.js` ("Voicing"): `SOFT_SAW_SLOPE` and `MELLOW_SLOPE` (higher is softer), the `PAD_*` and `STRINGS` note levels and detune, `REVERB` (brightness, length, wet and dry) and `WARMTH`. After changing them, run the tests: they print the measured brightness, string level and peaks.
 
 ## Layout
 
@@ -54,6 +67,7 @@ site/app.js            controls and saved settings
 site/sw.js             service worker (offline)
 tests/                 Playwright tests
 tools/make-icons.mjs   dev tool that renders the PNG icons (npm run icons)
+tools/compare-audio.mjs  dev tool that compares pads by measurement
 Dockerfile, Caddyfile, docker-compose.yml
 ```
 
@@ -76,7 +90,7 @@ docker compose down
 
 What they measure:
 
-- **Audio** (real engine rendered in an `OfflineAudioContext`): not silent at default settings and silent at volume 0; peak below -3 dBFS at maximum volume, tone and motion in all 12 keys and during key crossfades; root frequency within 1% for every key, nothing below the root, a clear fifth, no third; Tone raises the upper octave and brightness, and the top end stays quiet (share of power above 2 kHz is measured at several Tone settings); the reverb impulse response is dark, blooms in and rings for seconds; the string layer is present, underneath the pad and plays only root, fifth and octave; the limiter stays idle at maximum settings; Motion 0 is steady and Motion 1 moves; no sample-step clicks on play, stop, key change or any slider move; no dropouts (a fresh voice and 36 key changes never dip more than 6 dB under their steady level); fade shapes and true silence after Stop.
+- **Audio** (real engine rendered in an `OfflineAudioContext`): not silent at default settings and silent at volume 0; peak below -3 dBFS at maximum volume, tone and motion in all 12 keys and during key crossfades; root frequency within 2% for every key, nothing below the root, a clear fifth, no third; the default voicing's spectral balance stays close to the reference pad's measurements (and the top end stays tame at every Tone setting); the reverb impulse response is dark, blooms in and rings for seconds; the string layer is present, underneath the pad and plays only the root, fifth, octave and fifth above; the limiter stays idle at maximum settings; Motion 0 is steady and Motion 1 moves; no sample-step clicks on play, stop, key change or any slider move; no dropouts (a fresh voice and 36 key changes never dip more than 6 dB under their steady level, measured on the mono sum), and a note shared by two keys keeps sounding; all 12 keys within 1.5 dB of each other in loudness; fade shapes and true silence after Stop.
 - **Interface:** no `AudioContext` before the Play tap, 12 keys with one highlighted, saved settings, keyboard use, accessible names, contrast, no scrolling and 48 px minimum targets from 320x568 to desktop in portrait and landscape, no external requests.
 - **Offline and subfolder:** the same checks at `/` and at `/ambient-pads/`, including reloading offline and playing from the cache.
 
