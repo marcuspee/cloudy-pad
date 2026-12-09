@@ -1,0 +1,146 @@
+:root {
+  --bg: #0b0d12;
+  --fg: #f7f9fc;
+  --muted: #c3cadb;
+  --panel: #181c26;
+  --line: #5b657b;
+  --accent: #ffd54a;
+  --on-accent: #0b0d12;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
+main {
+  height: 100vh;
+  height: 100dvh;
+  max-width: 1000px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+h1 { margin: 0; font-size: 1.15rem; }
+#status { margin: 0; color: var(--muted); font-size: 1rem; }
+
+button { font: inherit; color: inherit; }
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: minmax(48px, 1fr);
+  gap: 8px;
+  min-height: 0;
+}
+
+.keys button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  font-size: clamp(1.1rem, 5vmin, 1.8rem);
+  font-weight: 600;
+  line-height: 1.1;
+  cursor: pointer;
+}
+.keys button span + span { font-size: 0.7em; font-weight: 500; color: var(--muted); }
+
+/* The current key is inverted, bold and outlined: not colour alone. */
+.keys button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: #fff;
+  box-shadow: 0 0 0 3px var(--accent);
+  font-weight: 800;
+}
+.keys button[aria-pressed="true"] span + span { color: var(--on-accent); }
+
+.controls { display: grid; gap: 10px; }
+
+.play {
+  min-height: clamp(64px, 14vh, 112px);
+  border: 3px solid #fff;
+  border-radius: 16px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: clamp(1.5rem, 6vmin, 2.2rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.play[data-playing="true"] { background: var(--bg); color: var(--accent); border-color: var(--accent); }
+
+.sliders { display: grid; gap: 4px; }
+.slider {
+  display: grid;
+  grid-template-columns: 4.6rem 1fr 3.2rem;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  font-weight: 600;
+}
+.slider output { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 48px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  --fill: 50%;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(to right, var(--accent) var(--fill), #3a4252 var(--fill));
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 34px;
+  height: 34px;
+  margin-top: -11px;
+  border: 3px solid var(--bg);
+  border-radius: 50%;
+  background: #fff;
+}
+input[type="range"]::-moz-range-track { height: 12px; border-radius: 6px; background: #3a4252; }
+input[type="range"]::-moz-range-progress { height: 12px; border-radius: 6px; background: var(--accent); }
+input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 3px solid var(--bg); border-radius: 50%; background: #fff; }
+
+:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+.keys button:focus-visible, .play:focus-visible { outline-color: #7fd1ff; }
+
+/* Landscape: keys on the left, transport and sliders on the right. */
+@media (orientation: landscape) {
+  main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 16px;
+  }
+  header { grid-column: 1; grid-row: 1; }
+  .keys { grid-column: 1; grid-row: 2; }
+  .controls { grid-column: 2; grid-row: 1 / span 2; align-content: center; gap: 12px; }
+  .play { min-height: clamp(64px, 22vh, 120px); }
+}

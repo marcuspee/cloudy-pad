@@ -1,0 +1,15 @@
+{
+  "name": "ambient-pads",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A free, offline-capable ambient pad in all 12 keys. Static site, no runtime dependencies.",
+  "scripts": {
+    "start": "node tests/server.mjs",
+    "test": "playwright test",
+    "icons": "node tools/make-icons.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}
