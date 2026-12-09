@@ -57,12 +57,21 @@ Dockerfile, Caddyfile and docker-compose.yml sit at the repo root.
   Every parameter change is ramped; nothing may click.
 
 ## Interface
-- One screen, no scrolling on a phone in portrait or landscape.
-- 12 key buttons (C, C#/Db ... B), a large Play/Stop button, and Volume,
-  Tone and Motion sliders. The current key is clearly highlighted.
+- Landscape first (phone, tablet, browser); still one screen with no scrolling
+  in portrait, down to 360 px wide.
+- Layout: Volume, Tone and Motion sliders top left; Preset 1-3 and a Fade Out
+  button top right; one octave of piano keys (C to B, white and black, each
+  labelled) across the bottom.
+- No Play/Stop button. Tapping a key starts the pad in that key; tapping the
+  lit key stops it; tapping another key crossfades. Fade Out stops the pad
+  (2 s) without reaching for the key. A key is lit yellow only while playing.
+- Presets: the active preset is lit yellow. An empty preset stores the current
+  sound when tapped. While a preset is active every change (key, sliders) is
+  saved into it. Recalling a preset crossfades the key and glides the sliders
+  over 3 s, and starts the pad if stopped.
 - Dark, high-contrast, readable at arm's length. Touch targets at least
   48 px. Works with a keyboard and with screen readers.
-- Remember the last key and slider positions in localStorage.
+- Remember the last key, slider positions and presets in localStorage.
 
 ## Testing
 - Playwright with the Chrome already installed at $CHROME_PATH. Do not

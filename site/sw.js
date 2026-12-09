@@ -2,7 +2,7 @@
 // stale-while-revalidate so edits show up on the next load without having to
 // bump a version. All paths are relative to the worker's scope, so it works
 // at a domain root and in a subfolder.
-const CACHE = 'ambient-pads-v1';
+const CACHE = 'ambient-pads-v2';
 const ASSETS = [
   './',
   './index.html',

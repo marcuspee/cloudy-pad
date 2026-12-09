@@ -24,8 +24,11 @@ Because every URL is relative, you can also put the contents of `site/` at a dom
 ## Use it
 
 1. Pick a key (C to B). The current key is highlighted.
-2. Tap **Play**. Sound never starts by itself; audio is created only when you tap.
-3. Change key at any time: the old key crossfades into the new one over 3 seconds. Play and Stop fade over 2 seconds.
+2. Tap a piano key. The pad starts in that key and the key lights yellow. Sound never starts by itself; audio is created only when you tap.
+3. Tap another key to crossfade to it over 3 seconds. Tap the lit key, or **Fade Out** (top right), to stop; both fade over 2 seconds.
+4. **Presets 1-3** keep a key and Volume, Tone and Motion for each song. Tapping an empty preset stores the current sound in it; while a preset is lit, every change you make is saved into it. Tapping a saved preset crossfades the key and glides the sliders over 3 seconds (and starts the pad if it was stopped).
+
+The layout is landscape first (sliders top left, presets and Fade Out top right, one octave of piano keys across the bottom) and still fits one screen in portrait down to 360 px wide.
 4. **Volume** uses a squared curve. **Tone** sets the filter (about 300 Hz to 2.8 kHz, logarithmic) and the level of the upper octave. The top of the knob is deliberately modest: it is the point beyond which the pad was too bright. **Motion** sets how much slow movement (0.05 to 0.2 Hz) is applied to filter, detune and pan; at 0 there is no LFO movement.
 
 Your last key and slider positions are saved in the browser.
@@ -91,7 +94,7 @@ docker compose down
 What they measure:
 
 - **Audio** (real engine rendered in an `OfflineAudioContext`): not silent at default settings and silent at volume 0; peak below -3 dBFS at maximum volume, tone and motion in all 12 keys and during key crossfades; root frequency within 2% for every key, nothing below the root, a clear fifth, no third; the default voicing's spectral balance stays close to the reference pad's measurements (and the top end stays tame at every Tone setting); the reverb impulse response is dark, blooms in and rings for seconds; the string layer is present, underneath the pad and plays only the root, fifth, octave and fifth above; the limiter stays idle at maximum settings; Motion 0 is steady and Motion 1 moves; no sample-step clicks on play, stop, key change or any slider move; no dropouts (a fresh voice and 36 key changes never dip more than 6 dB under their steady level, measured on the mono sum), and a note shared by two keys keeps sounding; all 12 keys within 1.5 dB of each other in loudness; fade shapes and true silence after Stop.
-- **Interface:** no `AudioContext` before the Play tap, 12 keys with one highlighted, saved settings, keyboard use, accessible names, contrast, no scrolling and 48 px minimum targets from 320x568 to desktop in portrait and landscape, no external requests.
+- **Interface:** no `AudioContext` before a key tap, a 7 white + 5 black key octave where only the playing key is lit, tap-again and Fade Out stop, presets store, save changes and recall, saved settings, keyboard use, accessible names, contrast, no scrolling and 48 px minimum targets from 568x320 landscape and 360x740 portrait to desktop, no external requests.
 - **Offline and subfolder:** the same checks at `/` and at `/ambient-pads/`, including reloading offline and playing from the cache.
 
 The tests cannot tell you whether it sounds good. Listen to it.

@@ -238,6 +238,7 @@ export function createPadEngine(ctx, options = {}) {
   const stringLevel = clamp01(options.strings ?? 1) * STRINGS.level;
   let playing = false;
 
+  const tc = (glide) => (glide > 0 ? glide / 5 : SMOOTHING); // setTargetAtTime: about 99% after 5 time constants
   // Click-free parameter change: an exponential approach from wherever the
   // parameter currently is. Never a direct jump.
   const ramp = (param, value, timeConstant = SMOOTHING) =>
@@ -482,22 +483,24 @@ export function createPadEngine(ctx, options = {}) {
         if (!active.has(id)) active.set(id, startTone(want, FADE_SECONDS.keyChange, 'power'));
       }
     },
-    setVolume(v) {
+    // Each setter takes an optional glide time in seconds (a preset change uses
+    // the key-change length so the whole sound crossfades together).
+    setVolume(v, glide) {
       volume = clamp01(v);
-      ramp(master.gain, volumeToGain(volume) * MASTER_TRIM);
+      ramp(master.gain, volumeToGain(volume) * MASTER_TRIM, tc(glide));
     },
-    setTone(v) {
+    setTone(v, glide) {
       tone = clamp01(v);
-      for (const f of [filterA, filterB]) ramp(f.frequency, toneToCutoff(tone));
-      for (const t of active.values()) if (t.note.upper) ramp(t.level.gain, levelOf(t.layer, t.note));
+      for (const f of [filterA, filterB]) ramp(f.frequency, toneToCutoff(tone), tc(glide));
+      for (const t of active.values()) if (t.note.upper) ramp(t.level.gain, levelOf(t.layer, t.note), tc(glide));
     },
-    setMotion(v) {
+    setMotion(v, glide) {
       motion = clamp01(v);
-      ramp(lfoCutoff.depth.gain, motion * CUTOFF_LFO_CENTS);
-      ramp(lfoDetune.depth.gain, motion * DETUNE_LFO_CENTS);
-      ramp(lfoPan.depth.gain, motion * PAN_LFO_DEPTH);
-      ramp(lfoDriftUp.depth.gain, motion * DRIFT_LFO_CENTS);
-      ramp(lfoDriftDown.depth.gain, -motion * DRIFT_LFO_CENTS);
+      ramp(lfoCutoff.depth.gain, motion * CUTOFF_LFO_CENTS, tc(glide));
+      ramp(lfoDetune.depth.gain, motion * DETUNE_LFO_CENTS, tc(glide));
+      ramp(lfoPan.depth.gain, motion * PAN_LFO_DEPTH, tc(glide));
+      ramp(lfoDriftUp.depth.gain, motion * DRIFT_LFO_CENTS, tc(glide));
+      ramp(lfoDriftDown.depth.gain, -motion * DRIFT_LFO_CENTS, tc(glide));
     },
     get isPlaying() {
       return playing;

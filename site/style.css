@@ -21,85 +21,139 @@ html, body {
   touch-action: manipulation;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+button { font: inherit; color: inherit; }
+
+/* Landscape first (see the layout sketch in the README): sliders top left,
+   presets and Fade Out top right, the piano across the bottom. */
 main {
   height: 100vh;
   height: 100dvh;
-  max-width: 1000px;
-  margin: 0 auto;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 10px;
+  grid-template-columns: minmax(0, 4.4fr) minmax(0, 2.2fr);
+  grid-template-rows: minmax(156px, 2fr) minmax(0, 3fr);
+  gap: 12px;
   padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
     max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
 
-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
-h1 { margin: 0; font-size: 1.15rem; }
-#status { margin: 0; color: var(--muted); font-size: 1rem; }
-
-button { font: inherit; color: inherit; }
-
-.keys {
+.sliders { display: grid; grid-template-rows: repeat(3, minmax(48px, 1fr)); gap: 8px; min-height: 0; }
+.slider {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-auto-rows: minmax(48px, 1fr);
+  grid-template-columns: 5rem 1fr 3.2rem;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  font-weight: 600;
+  font-size: 1.1rem;
+}
+.slider output { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(48px, 1fr) minmax(48px, 1fr);
+  grid-template-areas: "p1 fade" "p2 p3";
   gap: 8px;
   min-height: 0;
 }
-
-.keys button {
+.panel > button {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   min-width: 48px;
   min-height: 48px;
-  padding: 0;
+  padding: 4px;
   border: 2px solid var(--line);
   border-radius: 12px;
   background: var(--panel);
-  font-size: clamp(1.1rem, 5vmin, 1.8rem);
-  font-weight: 600;
-  line-height: 1.1;
+  font-size: clamp(1rem, 3.4vmin, 1.4rem);
+  font-weight: 700;
   cursor: pointer;
 }
-.keys button span + span { font-size: 0.7em; font-weight: 500; color: var(--muted); }
+.preset:nth-child(1) { grid-area: p1; }
+.preset:nth-child(2) { grid-area: p2; }
+.preset:nth-child(3) { grid-area: p3; }
+.preset small { font-size: 0.7em; font-weight: 500; color: var(--muted); }
+.fadeout { grid-area: fade; background: #5a1f2a !important; border-color: #d98a98 !important; }
+.fadeout[aria-disabled="true"] { opacity: 0.6; cursor: default; }
 
-/* The current key is inverted, bold and outlined: not colour alone. */
-.keys button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--on-accent);
-  border-color: #fff;
-  box-shadow: 0 0 0 3px var(--accent);
+/* Lit yellow = active. Also bolder and outlined, so it is not colour alone. */
+button[aria-pressed="true"] {
+  background: var(--accent) !important;
+  color: var(--on-accent) !important;
+  border-color: #fff !important;
+  box-shadow: 0 0 0 3px var(--accent), 0 0 18px 4px rgba(255, 213, 74, 0.55);
   font-weight: 800;
 }
-.keys button[aria-pressed="true"] span + span { color: var(--on-accent); }
+button[aria-pressed="true"] small { color: var(--on-accent); }
 
-.controls { display: grid; gap: 10px; }
-
-.play {
-  min-height: clamp(64px, 14vh, 112px);
-  border: 3px solid #fff;
-  border-radius: 16px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: clamp(1.5rem, 6vmin, 2.2rem);
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-}
-.play[data-playing="true"] { background: var(--bg); color: var(--accent); border-color: var(--accent); }
-
-.sliders { display: grid; gap: 4px; }
-.slider {
+/* One octave, C to B. Black keys sit on the boundaries between white keys. */
+.piano {
+  position: relative;
   display: grid;
-  grid-template-columns: 4.6rem 1fr 3.2rem;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  font-weight: 600;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  min-height: 0;
 }
-.slider output { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.piano button { cursor: pointer; padding: 0; min-width: 48px; min-height: 48px; }
+.piano .white {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 12px;
+  border: 2px solid #8a93a6;
+  border-radius: 0 0 12px 12px;
+  background: #f4f1ea;
+  color: #0b0d12;
+  font-size: clamp(1.2rem, 5vmin, 2.2rem);
+  font-weight: 700;
+}
+.piano .black {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  width: max(48px, 8.6%);
+  height: 62%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding-bottom: 8px;
+  border: 2px solid #5b657b;
+  border-radius: 0 0 9px 9px;
+  background: #14171f;
+  color: var(--fg);
+  font-size: clamp(0.85rem, 2.8vmin, 1.2rem);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.piano .black span + span { font-size: 0.8em; font-weight: 500; color: var(--muted); }
+.piano .black[aria-pressed="true"] span + span { color: var(--on-accent); }
+.piano [data-key="1"]  { left: calc(100% / 7 * 1); }
+.piano [data-key="3"]  { left: calc(100% / 7 * 2); }
+.piano [data-key="6"]  { left: calc(100% / 7 * 4); }
+.piano [data-key="8"]  { left: calc(100% / 7 * 5); }
+.piano [data-key="10"] { left: calc(100% / 7 * 6); }
 
 input[type="range"] {
   -webkit-appearance: none;
@@ -130,17 +184,15 @@ input[type="range"]::-moz-range-progress { height: 12px; border-radius: 6px; bac
 input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 3px solid var(--bg); border-radius: 50%; background: #fff; }
 
 :focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
-.keys button:focus-visible, .play:focus-visible { outline-color: #7fd1ff; }
+button:focus-visible { outline-color: #7fd1ff; }
+.piano .black:focus-visible { z-index: 3; }
 
-/* Landscape: keys on the left, transport and sliders on the right. */
-@media (orientation: landscape) {
-  main {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    column-gap: 16px;
-  }
-  header { grid-column: 1; grid-row: 1; }
-  .keys { grid-column: 1; grid-row: 2; }
-  .controls { grid-column: 2; grid-row: 1 / span 2; align-content: center; gap: 12px; }
-  .play { min-height: clamp(64px, 22vh, 120px); }
+/* Portrait still fits on one screen: sliders, one row of buttons, the piano. */
+@media (orientation: portrait) {
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
+  .sliders { grid-template-rows: repeat(3, 52px); }
+  .panel { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: 64px; grid-template-areas: "p1 p2 p3 fade"; }
+  .panel > button { font-size: 0.9rem; }
+  .slider { grid-template-columns: 4.4rem 1fr 3rem; padding: 0 10px; }
+  .piano { gap: 0; }
 }

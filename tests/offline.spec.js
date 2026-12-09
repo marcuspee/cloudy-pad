@@ -43,15 +43,13 @@ for (const base of bases) {
       await page.evaluate(() => navigator.serviceWorker.ready);
       // Wait until the worker controls the page and the precache is complete.
       await page.waitForFunction(() => navigator.serviceWorker.controller);
-      const cached = await page.evaluate(async () => (await (await caches.open('ambient-pads-v1')).keys()).length);
+      const cached = await page.evaluate(async () => (await (await caches.open('ambient-pads-v2')).keys()).length);
       expect(cached).toBeGreaterThanOrEqual(11);
 
       await context.setOffline(true);
       await page.reload();
       await expect(page.getByRole('heading', { name: 'Ambient Pads' })).toBeVisible();
       await page.getByRole('button', { name: 'E', exact: true }).click();
-      await page.getByRole('button', { name: 'Play' }).click();
-      await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
       await expect(page.locator('#status')).toHaveText('Playing. Key E.');
       // The engine module loaded from the cache and the style applied.
       const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
