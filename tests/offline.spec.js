@@ -1,7 +1,10 @@
 import { test, expect } from '@playwright/test';
 
-// The same checks at the domain root and in a subfolder.
-for (const base of ['/', '/ambient-pads/']) {
+// The same checks at the domain root and in a subfolder. The subfolder is
+// provided by tests/server.mjs only, so it is skipped when PAD_URL points at
+// another server such as the Docker container (which serves the root).
+const bases = process.env.PAD_URL ? ['/'] : ['/', '/ambient-pads/'];
+for (const base of bases) {
   test.describe(`served at ${base}`, () => {
     test('loads without a single failed request', async ({ page }) => {
       const bad = [];

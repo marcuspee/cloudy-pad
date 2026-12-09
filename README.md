@@ -57,6 +57,14 @@ PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install
 CHROME_PATH=/path/to/chrome npm test
 ```
 
+To run the same tests against the Docker container (this also exercises Caddy's real headers and Content-Security-Policy; the subfolder tests are skipped because the container serves the root):
+
+```bash
+docker compose up --build -d
+PAD_URL=http://localhost:8080 CHROME_PATH=/path/to/chrome npm test
+docker compose down
+```
+
 What they measure:
 
 - **Audio** (real engine rendered in an `OfflineAudioContext`): not silent at default settings and silent at volume 0; peak below -3 dBFS at maximum volume, tone and motion in all 12 keys and during key crossfades; root frequency within 1% for every key, nothing below the root, a clear fifth, no third; Tone raises the upper octave and brightness; Motion 0 is steady and Motion 1 moves; no sample-step clicks on play, stop, key change or any slider move; fade shapes and true silence after Stop.

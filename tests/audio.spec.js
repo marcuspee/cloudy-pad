@@ -4,6 +4,11 @@ const MINUS_3_DBFS = 10 ** (-3 / 20); // 0.7079
 const ROOTS = [130.81, 138.59, 146.83, 155.56, 164.81, 174.61, 185.0, 196.0, 207.65, 110.0, 116.54, 123.47];
 const KEY_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
+// These tests inject an analysis script into the page, which a strict CSP (as in
+// the Docker container) correctly blocks. They test the engine, not the CSP;
+// the UI and offline specs run under the real policy.
+test.use({ bypassCSP: true });
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.addScriptTag({ path: 'tests/browser-analysis.js' });
