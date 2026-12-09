@@ -93,12 +93,12 @@ main {
 .preset:nth-child(2) { grid-area: p2; }
 .preset:nth-child(3) { grid-area: p3; }
 .preset small { font-size: 0.7em; font-weight: 500; color: var(--muted); }
-.fadeout { grid-area: fade; background: #5a1f2a !important; border-color: #d98a98 !important; }
+.fadeout { grid-area: fade; background-color: #5a1f2a !important; border-color: #d98a98 !important; }
 .fadeout[aria-disabled="true"] { opacity: 0.6; cursor: default; }
 
 /* Lit yellow = active. Also bolder and outlined, so it is not colour alone. */
 button[aria-pressed="true"] {
-  background: var(--accent) !important;
+  background-color: var(--accent) !important;
   color: var(--on-accent) !important;
   border-color: #fff !important;
   box-shadow: 0 0 0 3px var(--accent), 0 0 18px 4px rgba(255, 213, 74, 0.55);
@@ -216,4 +216,81 @@ button:focus-visible { outline-color: #7fd1ff; }
   .slider.ends { grid-template-columns: 4.4rem auto 1fr auto; }
   .slider .end { font-size: 0.75rem; }
   .piano { gap: 0; }
+}
+
+/* ---- Finish: light gradients, shading and key texture. Colours and layout
+   are unchanged; everything here is background-image and shadow. ---- */
+html, body {
+  background-image:
+    radial-gradient(120% 90% at 50% 0%, #1b2030 0%, rgba(27, 32, 48, 0) 60%),
+    linear-gradient(#0e1118, #080a0e);
+}
+
+.slider, .panel > button {
+  background-image: linear-gradient(180deg, #232938 0%, #181d29 55%, #121620 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), inset 0 -2px 3px rgba(0, 0, 0, 0.35), 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+.fadeout { background-image: linear-gradient(180deg, #7a2d3b 0%, #5a1f2a 55%, #44171f 100%) !important; }
+
+/* Lit controls: a warm gradient with a soft glow (still plain yellow underneath). */
+button[aria-pressed="true"] {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 45%, rgba(190, 120, 0, 0.35) 100%);
+}
+
+/* White keys: ivory with faint grain, a shadowed top edge (under the fallboard),
+   softly darkened sides and a rounded front lip. */
+.piano .white {
+  border-color: #6f788c;
+  border-top-width: 0;
+  background-image:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.30) 0%, rgba(0, 0, 0, 0) 14%),
+    repeating-linear-gradient(90deg, rgba(120, 100, 70, 0.045) 0 1px, rgba(255, 255, 255, 0.03) 1px 3px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0%, rgba(0, 0, 0, 0) 12%, rgba(0, 0, 0, 0) 88%, rgba(0, 0, 0, 0.14) 100%),
+    linear-gradient(180deg, #fbf8f0 0%, #f1ecdf 78%, #ddd6c4 100%);
+  box-shadow:
+    inset 0 -14px 14px -10px rgba(70, 55, 30, 0.45),
+    inset 0 -3px 0 #c9c1ab,
+    0 4px 8px rgba(0, 0, 0, 0.5);
+}
+.piano .white[aria-pressed="true"] {
+  border-color: #fff;
+  background-image:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0) 14%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 40%, rgba(190, 120, 0, 0.4) 100%);
+  box-shadow: inset 0 -3px 0 #b88400, 0 0 0 3px var(--accent), 0 0 22px 6px rgba(255, 213, 74, 0.5);
+}
+
+/* Black keys: glossy lacquer with a bevelled top face and a highlight along
+   the left edge, standing proud of the white keys with a drop shadow. */
+.piano .black {
+  border-color: #000;
+  border-top-width: 0;
+  background-image:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 22%, rgba(0, 0, 0, 0) 78%, rgba(0, 0, 0, 0.45) 100%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 35%),
+    linear-gradient(180deg, #2c313d 0%, #12151c 70%, #05060a 100%);
+  box-shadow:
+    inset 0 -10px 10px -6px rgba(255, 255, 255, 0.14),
+    inset 0 -4px 0 #000,
+    0 7px 9px rgba(0, 0, 0, 0.65),
+    1px 0 0 rgba(255, 255, 255, 0.08);
+}
+.piano .black[aria-pressed="true"] {
+  border-color: #fff;
+  background-image:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0) 28%, rgba(0, 0, 0, 0) 75%, rgba(120, 70, 0, 0.35) 100%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0) 40%, rgba(190, 120, 0, 0.45) 100%);
+  box-shadow: inset 0 -4px 0 #b88400, 0 0 0 3px var(--accent), 0 0 22px 6px rgba(255, 213, 74, 0.5);
+}
+
+/* Fader cap: brushed metal with a bevel. */
+input[type="range"]::-webkit-slider-thumb {
+  background:
+    linear-gradient(to right, transparent calc(50% - 1.5px), var(--accent) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)),
+    repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.55) 0 2px, rgba(0, 0, 0, 0.25) 2px 4px),
+    linear-gradient(to right, #7d869a, #d3d9e6 35%, #9aa3b6 65%, #6a7388);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -2px 0 rgba(0, 0, 0, 0.4);
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.95), 0 1px 0 rgba(255, 255, 255, 0.12);
 }
