@@ -3,7 +3,7 @@
 import { createPadEngine, KEY_NAMES } from './audio/engine.js';
 
 const STORAGE_KEY = 'ambient-pads:settings';
-const DEFAULTS = { key: 0, volume: 0.8, tone: 0.3, motion: 0.3 };
+const DEFAULTS = { key: 0, volume: 0.8, tone: 0.4, motion: 0.3 };
 const SUSPEND_AFTER_STOP_MS = 8000; // after the fade and the reverb tail
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));

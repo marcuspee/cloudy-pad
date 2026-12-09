@@ -23,6 +23,7 @@ test('pure mappings: key roots, tone cutoff, squared volume', async ({ page }) =
     return {
       roots: Array.from({ length: 12 }, (_, i) => m.keyRootHz(i)),
       cut0: m.toneToCutoff(0), cut1: m.toneToCutoff(1), cutMid: m.toneToCutoff(0.5),
+      oldCut75: 300 * 20 ** 0.75, upper0: m.toneToUpperLevel(0), upper1: m.toneToUpperLevel(1),
       vol: [0, 0.5, 1].map(m.volumeToGain),
       lfo: Object.values(m.LFO_HZ),
       fades: m.FADE_SECONDS,
@@ -34,8 +35,12 @@ test('pure mappings: key roots, tone cutoff, squared volume', async ({ page }) =
   expect(Math.min(...r.roots)).toBeGreaterThanOrEqual(110 - 1e-6);
   expect(Math.max(...r.roots)).toBeLessThanOrEqual(207.66);
   expect(r.cut0).toBeCloseTo(300, 6);
-  expect(r.cut1).toBeCloseTo(6000, 6);
-  expect(r.cutMid).toBeCloseTo(Math.sqrt(300 * 6000), 3); // logarithmic curve
+  // The top of the knob is the old 75% position: about 2.83 kHz, not 6 kHz.
+  expect(r.cut1).toBeCloseTo(r.oldCut75, 6);
+  expect(r.cut1).toBeLessThan(2900);
+  expect(r.cutMid).toBeCloseTo(Math.sqrt(300 * r.cut1), 3); // logarithmic curve
+  expect(r.upper0).toBeCloseTo(0.12, 6);
+  expect(r.upper1).toBeCloseTo(0.12 + 0.88 * 0.75, 6);
   expect(r.vol).toEqual([0, 0.25, 1]);
   r.lfo.forEach((hz) => { expect(hz).toBeGreaterThanOrEqual(0.05); expect(hz).toBeLessThanOrEqual(0.2); });
   expect(r.fades).toEqual({ playStop: 2, keyChange: 3 });
@@ -218,7 +223,7 @@ test('warm voicing: little energy up high, and Tone still opens the top end', as
       return 10 * Math.log10(hi / tot + 1e-12);
     };
     const out = {};
-    for (const tone of [0, 0.3, 0.5, 1]) {
+    for (const tone of [0, 0.4, 0.7, 1]) {
       const ch = await t.render({ seconds: 8.5, engine: { key: 0, volume: 0.8, tone, motion: 0 } });
       const mag = t.spectrum(ch, 3);
       out[tone] = { above1k: +above(mag, 1000).toFixed(1), above2k: +above(mag, 2000).toFixed(1) };
@@ -226,13 +231,12 @@ test('warm voicing: little energy up high, and Tone still opens the top end', as
     return out;
   });
   console.log('share of power above 1k / 2k (dB re total):', JSON.stringify(r));
-  // Before the warm-up these were -14 / -27 at Tone 0.5 and -11 / -15 at Tone 1.
-  expect(r[0.3].above2k).toBeLessThan(-60);
-  expect(r[0.5].above2k).toBeLessThan(-35);
-  expect(r[1].above2k).toBeLessThan(-20);
+  // The default Tone (0.4) and the top of the knob (1.0, the old 75% position).
+  expect(r[0.4].above2k).toBeLessThan(-60);
+  expect(r[1].above2k).toBeLessThan(-30);
   // Tone must still do something audible across its range.
-  expect(r[1].above2k).toBeGreaterThan(r[0.5].above2k + 10);
-  expect(r[0.5].above2k).toBeGreaterThan(r[0].above2k + 20);
+  expect(r[1].above2k).toBeGreaterThan(r[0.7].above2k + 5);
+  expect(r[0.7].above2k).toBeGreaterThan(r[0].above2k + 20);
 });
 
 test('reverb impulse response is dark, blooms in, and rings for seconds', async ({ page }) => {
@@ -307,7 +311,7 @@ test('limiter and ceiling stay idle: at maximum settings the output is still lin
   const r = await run(page, async () => {
     const t = window.padTest;
     const peak = async (volume) => {
-      const ch = await t.render({ seconds: 8, engine: { key: 4, volume, tone: 1, motion: 1 } });
+      const ch = await t.render({ seconds: 8, engine: { key: 9, volume, tone: 1, motion: 1 } });
       return Math.max(t.peakOf(ch[0]), t.peakOf(ch[1]));
     };
     return { full: await peak(1), half: await peak(Math.SQRT1_2) }; // gain 1.0 vs 0.5
@@ -315,5 +319,59 @@ test('limiter and ceiling stay idle: at maximum settings the output is still lin
   console.log('peak at max / at half gain:', r.full.toFixed(3), r.half.toFixed(3), 'ratio', (r.full / r.half).toFixed(3));
   expect(r.full / r.half).toBeGreaterThan(1.9);
   expect(r.full / r.half).toBeLessThan(2.1);
-  expect(r.full).toBeLessThan(0.5); // below the ceiling's knee
+  expect(r.full).toBeLessThan(0.5); // below the ceiling's knee (key A is the loudest)
+});
+
+// ---- Key changes must never leave a hole ----------------------------------
+// Detuned oscillators of similar strength at nearly the same pitch beat down
+// to almost nothing every second or two. The ensembles keep one dominant
+// oscillator per note so that depth stays small. Measured on 50 ms windows.
+
+test('a fresh voice never beats down to near silence, in any key', async ({ page }) => {
+  const rows = await run(page, async () => {
+    const t = window.padTest;
+    const out = [];
+    for (let key = 0; key < 12; key++) {
+      const ch = await t.render({ seconds: 20, engine: { key, volume: 0.6, tone: 0.5, motion: 0 } });
+      const mix = ch[0].map((x, i) => (x + ch[1][i]) / 2);
+      const w = [];
+      for (let s = 2.5; s + 0.05 < 20; s += 0.05) w.push(20 * Math.log10(t.rmsOf(t.slice(mix, s, s + 0.05)) + 1e-9));
+      const sorted = [...w].sort((a, b) => a - b);
+      out.push(sorted[0] - sorted[Math.floor(w.length / 2)]);
+    }
+    return out;
+  });
+  console.log('deepest 50 ms dip under the median, per key (dB):', rows.map((x) => x.toFixed(1)).join(' '));
+  // Before the ensembles were reworked these reached -8.8 dB.
+  for (const dip of rows) expect(dip).toBeGreaterThan(-6);
+});
+
+test('key changes do not dip into a hole (fourths, fifths and neighbours)', async ({ page }) => {
+  const dips = await run(page, async () => {
+    const t = window.padTest;
+    const at = 8;
+    const level = (mix, s) => 20 * Math.log10(t.rmsOf(t.slice(mix, s, s + 0.05)) + 1e-9);
+    const median = (mix, a, b) => {
+      const v = [];
+      for (let x = a; x < b; x += 0.05) v.push(level(mix, x));
+      return v.sort((p, q) => p - q)[Math.floor(v.length / 2)];
+    };
+    const out = [];
+    for (const d of [1, 5, 7]) {
+      for (let from = 0; from < 12; from++) {
+        const ch = await t.render({ seconds: at + 9, engine: { key: from, volume: 0.6, tone: 0.5, motion: 0 }, events: [{ t: at, op: 'setKey', arg: (from + d) % 12 }] });
+        const mix = ch[0].map((x, i) => (x + ch[1][i]) / 2);
+        const ref = Math.min(median(mix, at - 3, at - 0.3), median(mix, at + 6, at + 9));
+        let min = 1e9;
+        for (let x = at; x < at + 4.5; x += 0.05) min = Math.min(min, level(mix, x));
+        out.push({ from, d, dip: min - ref });
+      }
+    }
+    return out;
+  });
+  const worst = dips.reduce((a, b) => (b.dip < a.dip ? b : a));
+  console.log(`worst dip over ${dips.length} key changes: ${worst.dip.toFixed(1)} dB (key ${worst.from}, +${worst.d} semitones)`);
+  // Before the rework 23 of 72 such changes dipped below -6 dB, worst -8.6 dB;
+  // in real time the worst reached -17 dB. A crossfade itself costs a few dB.
+  for (const { dip } of dips) expect(dip).toBeGreaterThan(-6);
 });

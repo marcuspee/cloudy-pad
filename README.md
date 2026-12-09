@@ -26,7 +26,7 @@ Because every URL is relative, you can also put the contents of `site/` at a dom
 1. Pick a key (C to B). The current key is highlighted.
 2. Tap **Play**. Sound never starts by itself; audio is created only when you tap.
 3. Change key at any time: the old key crossfades into the new one over 3 seconds. Play and Stop fade over 2 seconds.
-4. **Volume** uses a squared curve. **Tone** sets the filter (about 300 Hz to 6 kHz, logarithmic) and the level of the upper octave. **Motion** sets how much slow movement (0.05 to 0.2 Hz) is applied to filter, detune and pan; at 0 there is no LFO movement.
+4. **Volume** uses a squared curve. **Tone** sets the filter (about 300 Hz to 2.8 kHz, logarithmic) and the level of the upper octave. The top of the knob is deliberately modest: it is the point beyond which the pad was too bright. **Motion** sets how much slow movement (0.05 to 0.2 Hz) is applied to filter, detune and pan; at 0 there is no LFO movement.
 
 Your last key and slider positions are saved in the browser.
 
@@ -34,12 +34,12 @@ Your last key and slider positions are saved in the browser.
 
 Each key plays its root, the fifth, and the root an octave up (no third), in two layers:
 
-- **Pad:** three slightly detuned oscillators per note, using soft-edged waves (harmonics fall off faster than a sawtooth) and a pure sine for body.
-- **Strings, underneath:** a four-voice bowed-string ensemble on the same notes, slowly drifting in pitch with Motion, each voice darkened and given a low-mid body resonance. It sits below the pad in level.
+- **Pad:** three oscillators per note: a dominant pure sine for body, plus two weaker, slightly detuned soft-edged waves (harmonics fall off faster than a sawtooth) panned left and right.
+- **Strings, underneath:** a three-voice bowed-string ensemble on the same notes (a dominant centre voice and two weaker detuned voices panned left and right), slowly drifting in pitch with Motion, each darkened and given a low-mid body resonance. It sits below the pad in level.
 
 Roots run from A2 (110 Hz) to G#3 (207.65 Hz), equal temperament, A4 = 440 Hz. Chain: oscillators, low-pass filter (two stages, 24 dB/oct, driven by Tone), reverb (dark impulse response generated in code), a gentle fixed warmth EQ, master gain, limiter, output. The limiter and a final soft ceiling are safety stages: at maximum settings they stay idle, so the output is linear and peaks stay below -3 dBFS.
 
-The oscillators in each note beat against each other slowly. That is the chorus of the pad and is present at any Motion setting.
+The detuned oscillators in each note beat against each other slowly. That chorus is present at any Motion setting. It is kept shallow on purpose: detuned oscillators of equal strength beat down to near silence every second or two, which showed up as a brief dropout a few seconds after some key changes. With one dominant oscillator per note the worst dip measured on 36 key changes is about -5 dB (it was -8.6 dB, and up to -17 dB in a real-time run).
 
 ### Tuning by ear
 
@@ -76,7 +76,7 @@ docker compose down
 
 What they measure:
 
-- **Audio** (real engine rendered in an `OfflineAudioContext`): not silent at default settings and silent at volume 0; peak below -3 dBFS at maximum volume, tone and motion in all 12 keys and during key crossfades; root frequency within 1% for every key, nothing below the root, a clear fifth, no third; Tone raises the upper octave and brightness, and the top end stays quiet (share of power above 2 kHz is measured at several Tone settings); the reverb impulse response is dark, blooms in and rings for seconds; the string layer is present, underneath the pad and plays only root, fifth and octave; the limiter stays idle at maximum settings; Motion 0 is steady and Motion 1 moves; no sample-step clicks on play, stop, key change or any slider move; fade shapes and true silence after Stop.
+- **Audio** (real engine rendered in an `OfflineAudioContext`): not silent at default settings and silent at volume 0; peak below -3 dBFS at maximum volume, tone and motion in all 12 keys and during key crossfades; root frequency within 1% for every key, nothing below the root, a clear fifth, no third; Tone raises the upper octave and brightness, and the top end stays quiet (share of power above 2 kHz is measured at several Tone settings); the reverb impulse response is dark, blooms in and rings for seconds; the string layer is present, underneath the pad and plays only root, fifth and octave; the limiter stays idle at maximum settings; Motion 0 is steady and Motion 1 moves; no sample-step clicks on play, stop, key change or any slider move; no dropouts (a fresh voice and 36 key changes never dip more than 6 dB under their steady level); fade shapes and true silence after Stop.
 - **Interface:** no `AudioContext` before the Play tap, 12 keys with one highlighted, saved settings, keyboard use, accessible names, contrast, no scrolling and 48 px minimum targets from 320x568 to desktop in portrait and landscape, no external requests.
 - **Offline and subfolder:** the same checks at `/` and at `/ambient-pads/`, including reloading offline and playing from the cache.
 

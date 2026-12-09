@@ -35,8 +35,14 @@ Dockerfile, Caddyfile and docker-compose.yml sit at the repo root.
   (dark impulse response generated in code) > warmth EQ > master gain >
   limiter > output. The limiter is a safety stage: at maximum settings it
   must stay idle, so the output is linear and free of limiter distortion.
-- Tone 0 to 1 maps to a filter cutoff of about 300 Hz to 6 kHz on a
-  logarithmic curve, and raises the level of the upper octave.
+- Tone 0 to 1 maps to a filter cutoff of about 300 Hz to 2.8 kHz on a
+  logarithmic curve (the top of the knob is what used to be the 75%
+  position; anything brighter is not wanted), and raises the level of the
+  upper octave.
+- No dropouts: detuned oscillators of similar strength at nearly the same
+  pitch beat down to near silence. Keep one dominant oscillator per note and
+  the detuned ones weak and panned. A key change must never dip more than
+  6 dB under the steady level (measured over 50 ms windows).
 - Motion 0 to 1 sets the depth of slow LFOs (0.05 to 0.2 Hz) on cutoff,
   detune and pan. At 0 the pad is steady.
 - Volume uses a squared curve. Peak output stays below -3 dBFS.

@@ -55,6 +55,19 @@ test('12 key buttons, one highlighted, switching works while playing', async ({ 
   expect(on).not.toBe(off);
 });
 
+test('hopping between keys quickly while playing throws no errors', async ({ page }) => {
+  const problems = [];
+  page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+  page.on('pageerror', (e) => problems.push(String(e)));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Play' }).click();
+  const keys = page.locator('#keys button');
+  for (let i = 0; i < 40; i++) await keys.nth((i * 5) % 12).click({ delay: 0 });
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
 test('key and slider positions are remembered', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'A', exact: true }).click();

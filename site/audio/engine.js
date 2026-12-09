@@ -16,7 +16,10 @@ export const KEY_NAMES = [
 
 export const A4_HZ = 440;
 export const CUTOFF_MIN_HZ = 300;
-export const CUTOFF_MAX_HZ = 6000;
+// The Tone knob's top is what used to be the 75% position (by request: any
+// brighter was never wanted). The curve is still logarithmic from 300 Hz.
+export const TONE_RANGE = 0.75;
+export const CUTOFF_MAX_HZ = CUTOFF_MIN_HZ * (6000 / CUTOFF_MIN_HZ) ** TONE_RANGE; // about 2.83 kHz
 // Slow LFO rates in Hz (spec: 0.05 to 0.2 Hz).
 export const LFO_HZ = { cutoff: 0.11, detune: 0.17, pan: 0.07, drift: 0.09 };
 // Fade lengths in seconds.
@@ -25,7 +28,7 @@ export const FADE_SECONDS = { playStop: 2, keyChange: 3 };
 export const OUTPUT_CEILING = 0.68;
 
 const SMOOTHING = 0.08; // time constant (s) for slider-driven changes
-const MASTER_TRIM = 0.15; // gain staging so peaks stay well below the ceiling
+const MASTER_TRIM = 0.08; // gain staging so peaks stay well below the ceiling
 const CUTOFF_LFO_CENTS = 1000; // filter swing at motion = 1
 const DETUNE_LFO_CENTS = 14; // pad detune swing at motion = 1
 const DRIFT_LFO_CENTS = 10; // string ensemble drift at motion = 1
@@ -43,10 +46,15 @@ const PAD_NOTES = [
   { ratio: 2, level: 0.5, upper: true },
   { ratio: 1.5, level: 0.28, upper: false },
 ];
+// One dominant oscillator per note plus two weaker detuned ones, panned left
+// and right. Equal-strength detuned oscillators at nearly the same pitch beat
+// down to almost nothing every second or two; keeping the side voices at a
+// fraction of the centre bounds that to a few dB, so the pad never drops out.
+// `lfo` picks which slow LFO moves the oscillator's pitch.
 const PAD_OSCILLATORS = [
-  { wave: 'soft', cents: -6, level: 0.8 },
-  { wave: 'sine', cents: 0, level: 1.1 },
-  { wave: 'soft', cents: 6, level: 0.8 },
+  { wave: 'soft', cents: -6, level: 0.3, pan: -0.7, lfo: 'detune' },
+  { wave: 'sine', cents: 0, level: 1.0, pan: 0, lfo: 'detune' },
+  { wave: 'soft', cents: 6, level: 0.3, pan: 0.7, lfo: 'detune' },
 ];
 
 // Strings: a four-voice ensemble per note, slowly drifting in pitch. Each
@@ -59,7 +67,12 @@ const STRINGS = {
     { ratio: 1.5, level: 0.38 },
     { ratio: 2, level: 0.26 },
   ],
-  ensembleCents: [-13, -5, 5, 13],
+  // Same idea as the pad: a dominant centre voice, weaker detuned voices to each side.
+  ensemble: [
+    { cents: 0, level: 1.0, pan: 0, lfo: 'detune' },
+    { cents: -9, level: 0.3, pan: -0.7, lfo: 'driftUp' },
+    { cents: 9, level: 0.3, pan: 0.7, lfo: 'driftDown' },
+  ],
   lowpassMultiple: 6, // string low-pass cutoff = pitch x this
   bodyHz: 330,
   bodyGainDb: 3,
@@ -82,6 +95,9 @@ const REVERB = {
 const WARMTH = { lowShelfHz: 200, lowShelfDb: 1.5, highShelfHz: 3000, highShelfDb: -4 };
 
 // ---------------------------------------------------------------------------
+
+const PAD_LEVEL_SUM = PAD_OSCILLATORS.reduce((sum, o) => sum + o.level, 0);
+const STRING_LEVEL_SUM = STRINGS.ensemble.reduce((sum, o) => sum + o.level, 0);
 
 const clamp01 = (x) => Math.min(1, Math.max(0, Number.isFinite(x) ? x : 0));
 const clampKey = (k) => Math.min(11, Math.max(0, Math.round(Number.isFinite(k) ? k : 0)));
@@ -114,14 +130,14 @@ export function keyRootHz(index) {
   return A4_HZ * 2 ** ((midi - 69) / 12);
 }
 
-/** Tone 0..1 to filter cutoff, logarithmic 300 Hz to 6 kHz. */
+/** Tone 0..1 to filter cutoff, logarithmic, 300 Hz to about 2.83 kHz. */
 export function toneToCutoff(tone) {
   return CUTOFF_MIN_HZ * (CUTOFF_MAX_HZ / CUTOFF_MIN_HZ) ** clamp01(tone);
 }
 
 /** Tone 0..1 to the gain of the upper octave (relative to the root). */
 export function toneToUpperLevel(tone) {
-  return 0.12 + 0.88 * clamp01(tone);
+  return 0.12 + 0.88 * TONE_RANGE * clamp01(tone);
 }
 
 /** Volume 0..1 to gain, squared curve. */
@@ -306,6 +322,20 @@ export function createPadEngine(ctx, options = {}) {
     const oscillators = []; // { osc, lfo }: lfo is the node feeding osc.detune
     const nodes = [release, attack, upper];
 
+    const lfos = { detune: lfoDetune, driftUp: lfoDriftUp, driftDown: lfoDriftDown };
+    // Optional stereo placement between an oscillator's gain and its note.
+    const place = (from, to, pan) => {
+      if (!pan) {
+        from.connect(to);
+        return;
+      }
+      const panNode = ctx.createStereoPanner();
+      panNode.pan.value = pan;
+      from.connect(panNode);
+      panNode.connect(to);
+      nodes.push(panNode);
+    };
+
     const addOscillator = (target, hz, cents, wave, lfo) => {
       const osc = ctx.createOscillator();
       if (wave === 'soft') osc.setPeriodicWave(softSaw);
@@ -321,15 +351,15 @@ export function createPadEngine(ctx, options = {}) {
     // Pad.
     for (const note of PAD_NOTES) {
       const noteGain = ctx.createGain();
-      noteGain.gain.value = note.level / PAD_OSCILLATORS.length;
+      noteGain.gain.value = note.level / PAD_LEVEL_SUM;
       noteGain.connect(note.upper ? upper : attack);
       nodes.push(noteGain);
       for (const spec of PAD_OSCILLATORS) {
         const oscGain = ctx.createGain();
         oscGain.gain.value = spec.level;
-        oscGain.connect(noteGain);
+        place(oscGain, noteGain, spec.pan);
         nodes.push(oscGain);
-        addOscillator(oscGain, rootHz * note.ratio, spec.cents, spec.wave, lfoDetune);
+        addOscillator(oscGain, rootHz * note.ratio, spec.cents, spec.wave, lfos[spec.lfo]);
       }
     }
 
@@ -351,14 +381,19 @@ export function createPadEngine(ctx, options = {}) {
         tame.frequency.value = hz * STRINGS.lowpassMultiple;
         tame.Q.value = 0.5;
         const noteGain = ctx.createGain();
-        noteGain.gain.value = note.level / STRINGS.ensembleCents.length;
+        noteGain.gain.value = note.level / STRING_LEVEL_SUM;
         tame.connect(body);
         body.connect(noteGain);
         noteGain.connect(bus);
         nodes.push(tame, body, noteGain);
-        STRINGS.ensembleCents.forEach((cents, i) => {
-          addOscillator(tame, hz, cents, 'sawtooth', i % 2 ? lfoDriftDown : lfoDriftUp);
-        });
+        // Pan before the shared darkening filter so each side gets its own tame.
+        for (const spec of STRINGS.ensemble) {
+          const oscGain = ctx.createGain();
+          oscGain.gain.value = spec.level;
+          place(oscGain, tame, spec.pan);
+          nodes.push(oscGain);
+          addOscillator(oscGain, hz, spec.cents, 'sawtooth', lfos[spec.lfo]);
+        }
       }
     }
 
